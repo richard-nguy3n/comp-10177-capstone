@@ -1,0 +1,69 @@
+---
+- name: Install application server monitoring
+  hosts: apps
+  become: true
+
+  tasks:
+    # Run the exporter under a dedicated account.
+    - name: Create Node Exporter account
+      ansible.builtin.user:
+        name: node_exporter
+        system: true
+        shell: /sbin/nologin
+        create_home: false
+
+    # Copy the verified binary from MGMT01.
+    - name: Install Node Exporter binary
+      ansible.builtin.copy:
+        src: /home/labadmin/monitoring-downloads/node_exporter-1.13.1.linux-amd64/node_exporter
+        dest: /usr/local/bin/node_exporter
+        owner: root
+        group: root
+        mode: '0755'
+      notify: Restart Node Exporter
+
+    - name: Restore binary SELinux label
+      ansible.builtin.command:
+        argv:
+          - restorecon
+          - /usr/local/bin/node_exporter
+      changed_when: false
+
+    # Listen on the application server's IP address.
+    - name: Create Node Exporter service
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/node_exporter.service
+        owner: root
+        group: root
+        mode: '0644'
+        content: |
+          [Unit]
+          Description=Prometheus Node Exporter
+          Wants=network-online.target
+          After=network-online.target
+
+          [Service]
+          User=node_exporter
+          Group=node_exporter
+          ExecStart=/usr/local/bin/node_exporter --web.listen-address={{ ansible_host }}:9100
+          Restart=on-failure
+          RestartSec=5
+          NoNewPrivileges=true
+
+          [Install]
+          WantedBy=multi-user.target
+      notify: Restart Node Exporter
+
+    - name: Enable and start Node Exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        daemon_reload: true
+        enabled: true
+        state: started
+
+  handlers:
+    - name: Restart Node Exporter
+      ansible.builtin.systemd:
+        name: node_exporter
+        daemon_reload: true
+        state: restarted

@@ -1,0 +1,13 @@
+/var/log/remote/*/messages.log {
+    daily
+    rotate 7
+    missingok
+    notifempty
+    compress
+    delaycompress
+    create 0640 root root
+    sharedscripts
+    postrotate
+        /usr/bin/systemctl -s HUP kill rsyslog.service > /dev/null 2>&1 || true
+    endscript
+}
