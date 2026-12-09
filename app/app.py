@@ -24,7 +24,8 @@ def connect():
 @app.get("/health")
 def health():
     try:
-        if Path("/app/UNHEALTHY").exists():
+        #if Path("/app/UNHEALTHY").exists():
+        if NODE == "APP02":
             raise RuntimeError("Intentional lab health fault")
         with connect() as db:
             db.execute("SELECT 1").fetchone()
